@@ -261,8 +261,11 @@ def mqtt_image():
 
 if __name__ == '__main__':
     import socket
-    hostname = socket.gethostname()
-    local_ip = socket.gethostbyname(hostname)
+    try:
+        hostname = socket.gethostname()
+        local_ip = socket.gethostbyname(hostname)
+    except socket.gaierror:
+        local_ip = 'adresse-IP-du-Pi'
 
     monitor_thread = Thread(target=schedule_monitor, daemon=True)
     monitor_thread.start()
