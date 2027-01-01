@@ -113,8 +113,17 @@ pour voir les logs : journalctl --user -u upload_server -f
 quotidien par crontab
 
 ## supression des doublons
-quotidien par crontab. Le script ne supprime que les fichiers : picframe, lancé par
-`picframe_launcher.py`, met lui-même sa base à jour.
+quotidien par crontab. Avec `picframe_launcher.py`, picframe met lui-même sa base à jour.
+`picframe_cache.py`, appelé par le script, cherche une base `picframe.db` qui n'existe pas sur le
+cadre 2026.4.22 : il n'y fait rien. Il est conservé tel quel pour ne rien changer aux autres cadres.
+
+## un autre cadre tire ce dépôt
+Un second cadre (Pi Zero 2W, version de picframe probablement plus ancienne, sans accès à distance)
+récupère `main` par cron. Tout ce qui est fusionné s'y exécute sans contrôle possible :
+- les scripts lancés par cron et `upload_server` doivent continuer à marcher avec une version plus
+  ancienne de picframe ;
+- ne rien supposer de sa configuration, et rendre toute nouveauté liée à picframe activable à la main
+  (comme le lanceur, inactif tant que `~/start_picframe.sh` ne l'appelle pas).
 
 ## tests
 ```bash

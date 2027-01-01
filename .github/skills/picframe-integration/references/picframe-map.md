@@ -76,6 +76,13 @@ the live SQLite database or delete/rebuild it as a shortcut.
   It relies on private methods: recheck them before upgrading Picframe.
 - `picframe.__version__` reports `2026.04.22`, package metadata `2026.4.22`.
 
+### Second frame (reported by the owner, 2027-01-01)
+
+A Raspberry Pi Zero 2W on another network also pulls `main` by cron. It is not
+reachable from here and probably runs an older Picframe. The facts above about
+the installed version do not apply to it: keep scripts run by cron compatible,
+and keep Picframe-version-specific behavior opt-in.
+
 ## Media ingestion and filesystem boundary
 
 Picframe's normal media flow is filesystem-based: photos/videos live in the

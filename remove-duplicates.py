@@ -4,8 +4,6 @@
 """
 Script de détection et suppression de photos en double
 Compare les fichiers par leur hash MD5
-La base de picframe n'est pas touchée : picframe en retire lui-même les fichiers
-supprimés quand il est lancé par picframe_launcher.py
 Généré par Claude Sonnet 4.5
 """
 
@@ -14,6 +12,7 @@ from collections import defaultdict
 import logging
 
 from hash_utils import calculer_md5, calculer_hash_pixels, formater_taille
+from picframe_cache import supprimer_du_cache_picframe
 
 # Configure logging
 logging.basicConfig(
@@ -95,8 +94,10 @@ def main():
                 taille = os.path.getsize(fichier_a_supprimer)
                 try:
                     if dry_run:
+                        logger.info("  (dry-run) Supprimer du cache : %s", os.path.basename(fichier_a_supprimer))
                         logger.info("  (dry-run) Supprimer fichier : %s", os.path.basename(fichier_a_supprimer))
                     else:
+                        supprimer_du_cache_picframe(fichier_a_supprimer)
                         os.remove(fichier_a_supprimer)
                         logger.info("  ✗ Supprimé: %s", os.path.basename(fichier_a_supprimer))
                         total_doublons += 1
