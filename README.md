@@ -133,21 +133,55 @@ Ils rejouent des suppressions et des renommages pendant un scan, sur la copie du
 de picframe 2026.4.22. Seul Pillow est nécessaire.
 
 ## mise à jour du code
-La mise à jour du code se fait désormais via un service systemd dédié et un timer.
+Un seul mécanisme par cadre : le timer systemd. La ligne cron qui fait `git pull` doit être retirée.
 
 - `update_code.timer` exécute `update_code.service` chaque matin à 05:00.
 - `update_code.service` lance `update_code.sh`, qui exécute d'abord `setup.sh`, puis fait un `git fetch`/`git pull` et redémarre `upload_server` uniquement si du nouveau code est disponible.
-- `setup.sh` installe et active automatiquement les unités `upload_server.service`, `update_code.service` et `update_code.timer` dans `~/.config/systemd/user` si elles n'existent pas.
-- Les erreurs de démarrage ou d’exécution sont également consignées dans `upload_server.log`.
+- `setup.sh` copie les unités `upload_server.service`, `update_code.service` et `update_code.timer` dans `~/.config/systemd/user` quand elles manquent ou diffèrent du dépôt, et les active. Une mise à jour est donc aussi tentée à chaque démarrage du Pi.
+- Les messages sont dans `update_code.log` et `setup.log` (`journalctl --user -u update_code.service` pour systemd).
 
-Pour activer le timer utilisateur :
+`update_code.sh` n'est pas exécutable dans git : sans le drop-in ci-dessous, le service échoue (`status=203/EXEC`).
+
+Ne pas contourner cela autrement :
+- `chmod +x` sur le Pi : git y voit une modification locale, qui bloque le `git pull` dès que le script change ;
+- modifier l'unité installée : `setup.sh` la remplace par celle du dépôt ;
+- rendre le script exécutable dans git : il pourrait se mettre à tourner, avec `setup.sh`, sur le second cadre.
+
+Garder la ligne cron en plus du timer ne convient pas non plus : si cron tire le code en premier, le script le juge à jour et ne redémarre pas `upload_server`. Et un `systemctl --user` lancé par cron échoue sans `XDG_RUNTIME_DIR`.
+
+### Mise en place (une seule fois, sur le Pi)
+1. Installer les unités et le drop-in :
 ```bash
-cp update_code.service ~/.config/systemd/user/update_code.service
-cp update_code.timer ~/.config/systemd/user/update_code.timer
-cp upload_server.service ~/.config/systemd/user/upload_server.service
+mkdir -p ~/.config/systemd/user/update_code.service.d
+cp ~/picadre/update_code.service ~/picadre/update_code.timer ~/picadre/upload_server.service ~/.config/systemd/user/
+printf '[Service]\nExecStart=\nExecStart=/usr/bin/bash %%h/picadre/update_code.sh\n' > ~/.config/systemd/user/update_code.service.d/override.conf
 systemctl --user daemon-reload
 systemctl --user enable --now update_code.timer
 ```
+La ligne `ExecStart=` vide est nécessaire : elle annule celle de l'unité.
+
+2. Lancer une mise à jour et vérifier qu'elle réussit (`status=0/SUCCESS`) :
+```bash
+systemctl --user start update_code.service; systemctl --user status update_code.service --no-pager; tail ~/picadre/update_code.log ~/picadre/setup.log
+```
+3. Seulement après ce succès, retirer la ligne cron :
+```bash
+[ -e ~/crontab.avant-timer ] || crontab -l > ~/crontab.avant-timer
+```
+```bash
+crontab -l | grep -v 'git pull origin main' | crontab -
+```
+4. Après la prochaine mise à jour qui apporte du code, vérifier que `upload_server` a redémarré (date `Active:` récente) :
+```bash
+systemctl --user status upload_server --no-pager
+```
+
+Retour en arrière (l'ancienne ligne cron tire le code mais ne redémarre pas `upload_server`) :
+```bash
+systemctl --user disable --now update_code.timer update_code.service
+```
+puis remettre la seule ligne `git pull` avec `crontab -e`, en la reprenant dans `~/crontab.avant-timer`.
+Ne pas réinstaller ce fichier en entier : il effacerait les tâches ajoutées depuis.
 
 ## Fonctionnement sur une Pi Zero 2W
 Du fait de la mémoire limitée à 512Mo, il faut éviter les crash par memory error
