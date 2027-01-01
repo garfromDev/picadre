@@ -51,7 +51,8 @@ The installed legacy MQTT adapter is the route that exposes this action, and
 it subscribes to `<device_id>/purge_files`. With MQTT disabled and no broker
 installed, this is not currently a usable cleanup route. HTTP is also disabled
 in the active config, and no purge/reload route was found in the legacy HTTP
-interface.
+interface. This describes Picframe without `picframe_launcher.py`, which sets
+`purge_files` itself.
 
 The on-device cache database was inspected read-only on 2026-10-15: the
 `file` table had 912 rows, 107 of whose paths were absent from disk at that
@@ -60,6 +61,20 @@ careful offline cleanup of only nonexistent paths can remove associated
 metadata too. Before any database cleanup, stop Picframe, back up the database,
 and scope deletion strictly to rows whose `fname` path is absent. Never edit
 the live SQLite database or delete/rebuild it as a shortcut.
+
+### Indexing thread crash and launcher (verified 2027-01-01)
+
+- `picframe.service` (user unit) runs `/usr/bin/labwc`; the labwc autostart runs
+  `~/start_picframe.sh`. Restarting the unit restarts the compositor too.
+- In 2026.4.22, a file removed or renamed during a scan raises `FileNotFoundError`
+  in `__get_modified_files` or `__insert_file` and kills the indexing thread.
+  The process keeps the SQLite write lock afterwards (the slideshow's
+  `displayed_count` update is never committed), so external writes fail with
+  `database is locked`. Observed on the frame since 2026-11-30.
+- `picframe_launcher.py` patches `ImageCache` in memory and makes Picframe purge
+  missing files itself when a folder changes. See `README.md` for deployment.
+  It relies on private methods: recheck them before upgrading Picframe.
+- `picframe.__version__` reports `2026.04.22`, package metadata `2026.4.22`.
 
 ## Media ingestion and filesystem boundary
 
