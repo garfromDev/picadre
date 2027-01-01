@@ -22,7 +22,81 @@ Le mdp est dans le trousseau du mac sous 192.168.1.25
 ## requirements
 sudo apt install imagemagick
 
-## démarage automatique de picframe réalisé par 
+## démarage automatique de picframe
+Le service utilisateur `picframe.service` (`~/.config/systemd/user/`) lance `labwc`, dont
+`~/.config/labwc/autostart` exécute `~/start_picframe.sh`. Ce script doit démarrer picframe par
+le lanceur du dépôt, et non par la commande `picframe` :
+```bash
+source /home/picadre/venv_picframe/bin/activate
+python3 /home/picadre/picadre/picframe_launcher.py &
+```
+
+### Pourquoi un lanceur
+picframe 2026.4.22 ne gère pas un fichier supprimé ou renommé pendant qu'il parcourt `~/Pictures`
+(`remove-duplicates.py`, `check_resize.sh`, manipulation à la main) : le thread d'indexation meurt,
+les nouvelles photos n'apparaissent plus et la base reste verrouillée jusqu'au redémarrage.
+`picframe_launcher.py` corrige cela en mémoire, sans modifier le paquet installé :
+- un fichier disparu est ignoré et le scan continue ;
+- quand le dossier change, picframe retire de sa base les entrées sans fichier. Aucun autre script
+  n'écrit dans la base.
+
+Le correctif ne vaut que pour picframe **2026.4.22**. Avec une autre version, picframe démarre sans
+lui et le journal contient `Correctif non appliqué`. Avant de mettre picframe à jour, revérifier
+`image_cache.py`, puis adapter `VERSION_CORRIGEE` et la copie de `tests/fixtures/`.
+
+### Mise en place du lanceur (une seule fois, sur le Pi)
+L'écran devient noir pendant le redémarrage.
+
+1. Vérifier que le code est arrivé et que la version est la bonne :
+```bash
+ls ~/picadre/picframe_launcher.py && ~/venv_picframe/bin/pip show picframe | grep Version
+```
+2. Noter si l'écran est allumé (`Enabled: yes`) ou éteint :
+```bash
+WAYLAND_DISPLAY=wayland-0 wlr-randr | grep Enabled
+```
+3. Arrêter picframe (jusqu'à 90 s) :
+```bash
+systemctl --user stop picframe.service
+```
+4. Sauvegarder la base. Ne pas la copier avec `cp` et ne jamais supprimer le fichier `-journal` :
+```bash
+python3 -c "import sqlite3,os; os.chdir(os.path.expanduser('~/picframe_data/data')); s=sqlite3.connect('pictureframe.db3'); d=sqlite3.connect('pictureframe.db3.avant-lanceur'); s.backup(d); d.close(); s.close()"
+```
+5. Conserver l'ancien script (`cp -n` n'écrase pas une sauvegarde déjà faite), puis passer au lanceur :
+```bash
+cp -n ~/start_picframe.sh ~/start_picframe.sh.sans-lanceur
+```
+```bash
+sed -i 's|^picframe &|python3 /home/picadre/picadre/picframe_launcher.py \&|' ~/start_picframe.sh && cat ~/start_picframe.sh
+```
+6. Redémarrer :
+```bash
+systemctl --user start picframe.service
+```
+7. Si l'écran était éteint à l'étape 2, attendre que la commande de cette étape réponde de nouveau
+   (le compositeur a redémarré), puis l'éteindre :
+```bash
+WAYLAND_DISPLAY=wayland-0 ~/picadre/screen_off.sh
+```
+8. Vérifier que le journal contient `Correctif appliqué` :
+```bash
+journalctl --user -u picframe.service --since "-5 min" | grep -i correctif
+```
+9. Après quelques minutes, vérifier qu'aucune entrée n'est sans fichier (`sans fichier : 0`) et que
+   les photos récentes finissent par s'afficher. Le nombre d'entrées peut rester inférieur à celui de
+   `ls ~/Pictures` : picframe n'indexe ni les `.gif`, `.bmp`, `.webp`, ni les fichiers cachés.
+```bash
+python3 -c "import sqlite3,os; c=sqlite3.connect('file:'+os.path.expanduser('~/picframe_data/data/pictureframe.db3')+'?mode=ro',uri=True); r=c.execute('select fname from all_data').fetchall(); print('entrées :',len(r),'sans fichier :',sum(not os.path.exists(f) for f, in r))"
+```
+
+Retour en arrière :
+```bash
+mv ~/start_picframe.sh.sans-lanceur ~/start_picframe.sh && systemctl --user restart picframe.service
+```
+
+Les mises à jour suivantes de `picframe_launcher.py` prennent effet au prochain redémarrage de
+`picframe.service`.
 
 ## démarage automatique de upload_server
 ajout du service : cp upload_server.service ~/.config/systemd/user/upload_server.service
@@ -39,7 +113,24 @@ pour voir les logs : journalctl --user -u upload_server -f
 quotidien par crontab
 
 ## supression des doublons
-quotidien par crontab
+quotidien par crontab. Avec `picframe_launcher.py`, picframe met lui-même sa base à jour.
+`picframe_cache.py`, appelé par le script, cherche une base `picframe.db` qui n'existe pas sur le
+cadre 2026.4.22 : il n'y fait rien. Il est conservé tel quel pour ne rien changer aux autres cadres.
+
+## un autre cadre tire ce dépôt
+Un second cadre (Pi Zero 2W, version de picframe probablement plus ancienne, sans accès à distance)
+récupère `main` par cron. Tout ce qui est fusionné s'y exécute sans contrôle possible :
+- les scripts lancés par cron et `upload_server` doivent continuer à marcher avec une version plus
+  ancienne de picframe ;
+- ne rien supposer de sa configuration, et rendre toute nouveauté liée à picframe activable à la main
+  (comme le lanceur, inactif tant que `~/start_picframe.sh` ne l'appelle pas).
+
+## tests
+```bash
+python3 -m unittest discover -s tests
+```
+Ils rejouent des suppressions et des renommages pendant un scan, sur la copie du `image_cache.py`
+de picframe 2026.4.22. Seul Pillow est nécessaire.
 
 ## mise à jour du code
 La mise à jour du code se fait désormais via un service systemd dédié et un timer.
