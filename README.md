@@ -169,7 +169,7 @@ systemctl --user start update_code.service; systemctl --user status update_code.
 [ -e ~/crontab.avant-timer ] || crontab -l > ~/crontab.avant-timer
 ```
 ```bash
-grep -v 'git pull origin main' ~/crontab.avant-timer | crontab -
+crontab -l | grep -v 'git pull origin main' | crontab -
 ```
 4. Après la prochaine mise à jour qui apporte du code, vérifier que `upload_server` a redémarré (date `Active:` récente) :
 ```bash
@@ -180,9 +180,8 @@ Retour en arrière (l'ancienne ligne cron tire le code mais ne redémarre pas `u
 ```bash
 systemctl --user disable --now update_code.timer update_code.service
 ```
-```bash
-crontab ~/crontab.avant-timer
-```
+puis remettre la seule ligne `git pull` avec `crontab -e`, en la reprenant dans `~/crontab.avant-timer`.
+Ne pas réinstaller ce fichier en entier : il effacerait les tâches ajoutées depuis.
 
 ## Fonctionnement sur une Pi Zero 2W
 Du fait de la mémoire limitée à 512Mo, il faut éviter les crash par memory error
