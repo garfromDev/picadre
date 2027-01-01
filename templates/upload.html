@@ -45,6 +45,7 @@
                 </div>
                 <pre id="imageAttrs" class="image-attrs"></pre>
             </div>
+            <p class="version-info">{{ [git_tag, git_commit] | select | join(' · ') }}</p>
         </div>
 
         <!-- Onglet Horaires -->

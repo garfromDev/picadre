@@ -10,6 +10,8 @@ cd "$BASE_DIR"
 bash "$BASE_DIR/setup.sh" >> "$LOG_FILE" 2>&1
 
 git fetch origin main >> "$LOG_FILE" 2>&1
+# Tags affichés sur la page d'upload ; un échec ne doit pas bloquer la mise à jour
+git fetch --tags origin >> "$LOG_FILE" 2>&1 || true
 if ! REMOTE=$(git rev-parse @{u} 2>/dev/null); then
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] Erreur: branche actuelle sans upstream configuré" >> "$LOG_FILE"
     exit 1
