@@ -10,6 +10,7 @@ Généré par Claude Sonnet 4.5
 from flask import Flask, render_template, request, jsonify
 import os
 import json
+import subprocess
 from datetime import datetime
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
@@ -65,6 +66,21 @@ MAX_UPLOAD_SIZE_MB = 12
 MAX_UPLOAD_SIZE = MAX_UPLOAD_SIZE_MB * 1024 * 1024
 MAX_MULTIPART_OVERHEAD = 64 * 1024
 app.config['MAX_CONTENT_LENGTH'] = MAX_UPLOAD_SIZE + MAX_MULTIPART_OVERHEAD
+
+
+def read_git(*args):
+    """Retourne la sortie d'une commande git locale, ou '' si indisponible."""
+    try:
+        result = subprocess.run(['git', *args], cwd=BASE_DIR, capture_output=True,
+                                text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return ''
+    return result.stdout.strip() if result.returncode == 0 else ''
+
+
+# Lu au démarrage : le service est redémarré après chaque mise à jour du code
+GIT_COMMIT = read_git('rev-parse', '--short', 'HEAD')
+GIT_TAG = read_git('describe', '--tags', '--abbrev=0')
 
 
 def read_last_error_lines(max_lines=MAX_LOG_LINES):
@@ -137,7 +153,9 @@ def index():
                            photo_count=photo_count,
                            schedule=schedule,
                            max_upload_size_mb=MAX_UPLOAD_SIZE_MB,
-                           max_upload_size=MAX_UPLOAD_SIZE)
+                           max_upload_size=MAX_UPLOAD_SIZE,
+                           git_commit=GIT_COMMIT,
+                           git_tag=GIT_TAG)
 
 
 @app.route('/upload', methods=['POST'])
