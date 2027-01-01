@@ -112,6 +112,8 @@ pour voir les logs : journalctl --user -u upload_server -f
 ## redimensionnement des images 
 quotidien par crontab
 
+Avant réduction, l'original est copié dans `~/Pictures_original_backup`. Ces copies sont **supprimées définitivement au bout de 30 jours** (`BACKUP_RETENTION_DAYS` dans `check_resize.sh`) : conserver les originaux sur l'appareil qui envoie les photos.
+
 ## supression des doublons
 quotidien par crontab. Avec `picframe_launcher.py`, picframe met lui-même sa base à jour.
 `picframe_cache.py`, appelé par le script, cherche une base `picframe.db` qui n'existe pas sur le

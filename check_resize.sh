@@ -11,11 +11,19 @@ MAX_WIDTH=1920
 MAX_HEIGHT=1200
 LOG_FILE="$HOME/picadre/resize_images.log"
 BACKUP_DIR="$HOME/Pictures_original_backup"
+BACKUP_RETENTION_DAYS=30
 
 # Créer le dossier de backup s'il n'existe pas (première exécution)
 if [ ! -d "$BACKUP_DIR" ]; then
     mkdir -p "$BACKUP_DIR"
     echo "$(date '+%Y-%m-%d %H:%M:%S') - Dossier de backup créé: $BACKUP_DIR" >> "$LOG_FILE"
+fi
+
+# Supprimer les originaux sauvegardés depuis plus de BACKUP_RETENTION_DAYS jours.
+# L'âge est celui de la copie (cp sans -p), pas la date de prise de vue.
+purged=$(find "$BACKUP_DIR" -maxdepth 1 -type f -mmin +$((BACKUP_RETENTION_DAYS * 1440)) -print -delete 2>>"$LOG_FILE" | wc -l)
+if [ "$purged" -gt 0 ]; then
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - Originaux de plus de $BACKUP_RETENTION_DAYS jours supprimés: $purged" >> "$LOG_FILE"
 fi
 
 # Vérifier que ImageMagick est installé
