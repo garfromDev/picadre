@@ -63,15 +63,19 @@ systemctl --user stop picframe.service
 ```bash
 python3 -c "import sqlite3,os; os.chdir(os.path.expanduser('~/picframe_data/data')); s=sqlite3.connect('pictureframe.db3'); d=sqlite3.connect('pictureframe.db3.avant-lanceur'); s.backup(d); d.close(); s.close()"
 ```
-5. Passer au lanceur (l'ancien script est conservé en `.sans-lanceur`) :
+5. Conserver l'ancien script (`cp -n` n'écrase pas une sauvegarde déjà faite), puis passer au lanceur :
 ```bash
-sed -i.sans-lanceur 's|^picframe &|python3 /home/picadre/picadre/picframe_launcher.py \&|' ~/start_picframe.sh && cat ~/start_picframe.sh
+cp -n ~/start_picframe.sh ~/start_picframe.sh.sans-lanceur
+```
+```bash
+sed -i 's|^picframe &|python3 /home/picadre/picadre/picframe_launcher.py \&|' ~/start_picframe.sh && cat ~/start_picframe.sh
 ```
 6. Redémarrer :
 ```bash
 systemctl --user start picframe.service
 ```
-7. Si l'écran était éteint à l'étape 2, l'éteindre à nouveau :
+7. Si l'écran était éteint à l'étape 2, attendre que la commande de cette étape réponde de nouveau
+   (le compositeur a redémarré), puis l'éteindre :
 ```bash
 WAYLAND_DISPLAY=wayland-0 ~/picadre/screen_off.sh
 ```
@@ -79,8 +83,9 @@ WAYLAND_DISPLAY=wayland-0 ~/picadre/screen_off.sh
 ```bash
 journalctl --user -u picframe.service --since "-5 min" | grep -i correctif
 ```
-9. Après quelques minutes, vérifier qu'aucune entrée n'est sans fichier (`sans fichier : 0`) et que le
-   nombre d'entrées correspond aux photos présentes :
+9. Après quelques minutes, vérifier qu'aucune entrée n'est sans fichier (`sans fichier : 0`) et que
+   les photos récentes finissent par s'afficher. Le nombre d'entrées peut rester inférieur à celui de
+   `ls ~/Pictures` : picframe n'indexe ni les `.gif`, `.bmp`, `.webp`, ni les fichiers cachés.
 ```bash
 python3 -c "import sqlite3,os; c=sqlite3.connect('file:'+os.path.expanduser('~/picframe_data/data/pictureframe.db3')+'?mode=ro',uri=True); r=c.execute('select fname from all_data').fetchall(); print('entrées :',len(r),'sans fichier :',sum(not os.path.exists(f) for f, in r))"
 ```
